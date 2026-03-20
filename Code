@@ -1,0 +1,83 @@
+import streamlit as st
+from google import genai
+import pdf2image
+from PIL import Image
+
+# Configure Gemini Client
+client = genai.Client(api_key=st.secrets["GOOGLE_API_KEY"])
+
+# Function to convert PDF to image
+def input_pdf_setup(uploaded_file):
+    if uploaded_file is not None:
+        images = pdf2image.convert_from_bytes(uploaded_file.read())
+        first_page = images[0]
+        return first_page
+    else:
+        raise FileNotFoundError("No file uploaded")
+
+
+# Function to get Gemini response
+def get_gemini_response(prompt, image, job_description):
+    response = client.models.generate_content(
+        model="models/gemini-2.5-flash",
+        contents=[prompt, image, job_description]
+    )
+    return response.text
+
+
+# Streamlit UI
+st.set_page_config(page_title="ATS Resume Expert")
+
+st.header("AI Applicant Tracking System")
+
+job_description = st.text_area("Paste the Job Description")
+
+uploaded_file = st.file_uploader("Upload Your Resume (PDF)", type=["pdf"])
+
+if uploaded_file is not None:
+    st.success("PDF Uploaded Successfully")
+
+
+# Prompts
+prompt_resume_summary = """
+You are an experienced HR professional.
+Analyze the uploaded resume and provide a concise professional summary
+including skills, experience, and strengths.
+"""
+
+prompt_keywords = """
+Extract important technical and professional keywords
+from the resume relevant for hiring decisions.
+"""
+
+prompt_match = """
+You are an advanced ATS (Applicant Tracking System).
+
+Compare the resume with the job description and return:
+
+1. ATS Match Score (percentage)
+2. Missing Keywords
+3. Candidate Strengths
+4. Areas of Improvement
+5. Final Hiring Recommendation
+"""
+
+
+# Buttons
+if st.button("Tell Me About the Resume"):
+    image = input_pdf_setup(uploaded_file)
+    response = get_gemini_response(prompt_resume_summary, image, job_description)
+    st.subheader("Resume Analysis")
+    st.write(response)
+
+elif st.button("Get Keywords"):
+    image = input_pdf_setup(uploaded_file)
+    response = get_gemini_response(prompt_keywords, image, job_description)
+    st.subheader("Keywords")
+    st.write(response)
+
+elif st.button("Percentage Match"):
+    image = input_pdf_setup(uploaded_file)
+    response = get_gemini_response(prompt_match, image, job_description)
+    st.subheader("ATS Match Result")
+    st.write(response)
